@@ -9,6 +9,38 @@ const readline = require("node:readline/promises");
 let groupId = process.env.WHATSAPP_GROUP_ID?.trim() || "";
 const downloadsPath = path.join(__dirname, "downloads");
 const messagesBeingDownloaded = new Set();
+const downloadedFiles = new Set();
+const repliedMessageIds = new Set();
+
+async function replyToMessage(message) {
+  if (
+    message.fromMe ||
+    message.from === "status@broadcast" ||
+    message.from.endsWith("@g.us")
+  ) {
+    return;
+  }
+
+  const body = message.body.trim().toLocaleLowerCase();
+  const replies = {
+    salut: "salut! Comment ça va?",
+    bonjour: "bonjour! Comment ça va?",
+    yo: "yo",
+  };
+  const reply = replies[body];
+  const messageId = message.id._serialized;
+
+  if (!reply || repliedMessageIds.has(messageId)) {
+    return;
+  }
+
+  repliedMessageIds.add(messageId);
+  try {
+    await message.reply(reply);
+  } catch (error) {
+    console.error("Impossible d’envoyer la réponse :", error);
+  }
+}
 
 function safeFileName(value) {
   const fileName = path
@@ -43,6 +75,12 @@ async function downloadGroupMedia(message, groupFolder) {
   if (!message.hasMedia) {
     return "no-media";
   }
+  const filePrefix = `${safeFileName(messageId)}_`;
+  for (const fileName of downloadedFiles) {
+    if (fileName.startsWith(filePrefix)) {
+      return "already-exists";
+    }
+  }
   if (messagesBeingDownloaded.has(messageId)) {
     return "in-progress";
   }
@@ -64,9 +102,11 @@ async function downloadGroupMedia(message, groupFolder) {
       await fs.writeFile(filePath, Buffer.from(media.data, "base64"), {
         flag: "wx",
       });
+      downloadedFiles.add(fileName);
       return "downloaded";
     } catch (error) {
       if (error.code === "EEXIST") {
+        downloadedFiles.add(fileName);
         return "already-exists";
       }
       throw error;
@@ -98,6 +138,26 @@ client.once("ready", async () => {
   try {
     const chats = await client.getChats();
     const groups = chats.filter((chat) => chat.isGroup);
+
+    const unreadChats = chats.filter(
+      (chat) => !chat.isGroup && chat.unreadCount > 0,
+    );
+    for (const chat of unreadChats) {
+      try {
+        const messages = await chat.fetchMessages({
+          limit: chat.unreadCount,
+          fromMe: false,
+        });
+        for (const message of messages) {
+          await replyToMessage(message);
+        }
+      } catch (error) {
+        console.error(
+          `Impossible de traiter les messages non lus de « ${chat.name} » :`,
+          error,
+        );
+      }
+    }
 
     if (groups.length === 0) {
       console.error("Aucun groupe WhatsApp disponible dans cette session.");
@@ -140,6 +200,9 @@ client.once("ready", async () => {
 
     const groupFolder = path.join(downloadsPath, safeFileName(group.name));
     await fs.mkdir(groupFolder, { recursive: true });
+    for (const fileName of await fs.readdir(groupFolder)) {
+      downloadedFiles.add(fileName);
+    }
     console.log(
       `Récupération des fichiers disponibles de « ${group.name} »...`,
     );
@@ -224,25 +287,7 @@ client.on("message", async (message) => {
 });
 
 client.on("message", async (message) => {
-  try {
-    if (message.fromMe) {
-      return;
-    }
-    if (message.from === "status@broadcast") {
-      return;
-    }
-    if (message.body.trim().toLocaleLowerCase() === "salut") {
-      await message.reply("salut! Comment ça va?");
-    }
-    if (message.body.trim().toLocaleLowerCase() === "bonjour") {
-      await message.reply("bonjour! Comment ça va?");
-    }
-    if (message.body.trim().toLocaleLowerCase() === "yo") {
-      await message.reply("yo");
-    }
-  } catch (error) {
-    console.error("Impossible d’envoyer la réponse :", error);
-  }
+  await replyToMessage(message);
 });
 
 client.on("disconnected", (reason) => {

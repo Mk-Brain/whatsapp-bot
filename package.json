@@ -11,7 +11,13 @@
   "license": "ISC",
   "dependencies": {
     "dotenv": "^18.0.10",
+    "express": "^5.3.0",
     "qrcode-terminal": "^0.12.0",
     "whatsapp-web.js": "github:pedroslopez/whatsapp-web.js#main"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
   }
 }
