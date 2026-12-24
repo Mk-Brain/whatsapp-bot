@@ -2,22 +2,25 @@
   "name": "whatsapp-bot",
   "version": "1.0.0",
   "description": "ce bot permet de télécharger automatiquement les cours, exercice et td/tp envoyé sur whatsapp",
-  "main": "index.js",
+  "main": "src/index.ts",
   "scripts": {
-    "start": "node .",
+    "start": "tsx src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "Morand",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "multer": "^2.5.0",
     "qrcode-terminal": "^0.12.0",
     "whatsapp-web.js": "github:pedroslopez/whatsapp-web.js#main"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }
