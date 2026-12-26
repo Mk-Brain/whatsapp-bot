@@ -5,6 +5,9 @@
   "main": "src/index.ts",
   "scripts": {
     "start": "tsx src/index.ts",
+    "frontend:dev": "npm --prefix client run dev",
+    "frontend:build": "npm --prefix client run build",
+    "frontend:preview": "npm --prefix client run preview",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "Morand",

@@ -4,20 +4,15 @@ require("dotenv").config();
 
 const { Client, LocalAuth } = require("whatsapp-web.js");
 const qrcode = require("qrcode-terminal");
-const fs = require("node:fs/promises");
-const path = require("node:path");
 const readline = require("node:readline/promises");
 
 const { replyToMessage } = require("../services/messages");
 const {
   showDownloadProgress,
   downloadGroupMedia,
-  safeFileName,
 } = require("../services/download");
 
 let groupId = process.env.WHATSAPP_GROUP_ID?.trim() || "";
-const downloadsPath = path.join(__dirname, "downloads");
-const downloadedFiles = new Set();
 type WhatsAppState =
   | "stopped"
   | "starting"
@@ -183,6 +178,7 @@ const client = new Client({
   authStrategy: new LocalAuth({
     dataPath: "./.wwebjs_auth",
   }),
+  authTimeoutMs: 120_000,
   puppeteer: {
     executablePath: "/usr/bin/google-chrome",
     headless: process.env.WHATSAPP_HEADLESS !== "false",
@@ -266,13 +262,7 @@ client.once("ready", async () => {
       return;
     }
 
-    // Création du dossier de téléchargement pour le groupe
-    const groupFolder = path.join(downloadsPath, safeFileName(group.name));
-    await fs.mkdir(groupFolder, { recursive: true });
-    // Récupération des fichiers déjà téléchargés pour éviter les doublons
-    for (const fileName of await fs.readdir(groupFolder)) {
-      downloadedFiles.add(fileName);
-    }
+    // Récupération des fichiers du groupe vers R2
     console.log(
       `Récupération des fichiers disponibles de « ${group.name} »...`,
     );
@@ -301,8 +291,7 @@ client.once("ready", async () => {
       for (let index = 0; index < mediaMessages.length; index += 1) {
         const result = await downloadGroupMedia(
           mediaMessages[index],
-          groupFolder,
-          downloadedFiles,
+          group.name,
         );
         if (result === "downloaded") stats.downloaded += 1;
         if (result === "already-exists" || result === "in-progress") {
@@ -352,16 +341,10 @@ client.on("message", async (message: WAWebJS.Message) => {
 
   try {
     const group = await client.getChatById(groupId);
-    const groupFolder = path.join(downloadsPath, safeFileName(group.name));
-    await fs.mkdir(groupFolder, { recursive: true });
     console.log(
       `Nouveau fichier détecté dans « ${group.name} »; téléchargement...`,
     );
-    const result = await downloadGroupMedia(
-      message,
-      groupFolder,
-      downloadedFiles,
-    );
+    const result = await downloadGroupMedia(message, group.name);
     if (result === "downloaded") {
       console.log(`Nouveau fichier téléchargé dans « ${group.name} ».`);
     }
