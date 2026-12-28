@@ -37,7 +37,7 @@ function safeFileName(value: string | number): string {
 }
 
 async function saveFile(
-  file: WAWebJS.MessageMediaStream,
+  file: WAWebJS.MessageMediaMetadata,
   content: Buffer,
   bucketName: string,
   key: string,
@@ -50,14 +50,6 @@ async function saveFile(
       ContentType: file.mimetype,
     }),
   );
-}
-
-async function readMedia(file: WAWebJS.MessageMediaStream): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of file.stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks);
 }
 
 async function logDownloadStep<T>(
@@ -96,7 +88,7 @@ function subjectPrefix(value: string): string {
 }
 
 async function classifyMedia(
-  file: WAWebJS.MessageMediaStream,
+  file: WAWebJS.MessageMediaMetadata,
   content: Buffer,
 ): Promise<string | undefined> {
   const timeoutMs = Number(process.env.CLASSEUR_TIMEOUT_MS ?? 600_000);
@@ -241,61 +233,57 @@ async function downloadGroupMedia(
     const media = await logDownloadStep(
       messageId,
       "Récupération du média depuis WhatsApp",
-      () => message.downloadMediaStream({ chunkSize: 1024 * 1024 }),
+      () => message.downloadMedia(),
     );
     if (!media) {
       console.warn(`Média indisponible pour le message ${messageId}.`);
       return "unavailable";
     }
 
-    try {
-      const fileName = `${safeFileName(messageId)}_${safeFileName(
-        media.filename || "fichier",
-      )}`;
-      console.info(
-        `[Téléchargement ${messageId}] Média reçu : ${media.filename || "fichier"} (${media.mimetype}).`,
-      );
-      const content = await logDownloadStep(
-        messageId,
-        "Lecture du flux média",
-        () => readMedia(media),
-      );
-      console.info(
-        `[Téléchargement ${messageId}] Taille du média : ${content.length} octets.`,
-      );
-      const subject = await logDownloadStep(
-        messageId,
-        "Classification du fichier",
-        () => classifyMedia(media, content),
-      );
-      const key = `${subject ?? "rangeLate"}/${fileName}`;
-      const bucketName = await logDownloadStep(
-        messageId,
-        "Lecture de la configuration du bucket R2",
-        async () => getR2BucketName(),
-      );
+    const fileName = `${safeFileName(messageId)}_${safeFileName(
+      media.filename || "fichier",
+    )}`;
+    console.info(
+      `[Téléchargement ${messageId}] Média reçu : ${media.filename || "fichier"} (${media.mimetype}).`,
+    );
+    const content = await logDownloadStep(
+      messageId,
+      "Décodage des données Base64",
+      async () => Buffer.from(media.data, "base64"),
+    );
+    console.info(
+      `[Téléchargement ${messageId}] Taille du média : ${content.length} octets.`,
+    );
+    const subject = await logDownloadStep(
+      messageId,
+      "Classification du fichier",
+      () => classifyMedia(media, content),
+    );
+    const key = `${subject ?? "rangeLate"}/${fileName}`;
+    const bucketName = await logDownloadStep(
+      messageId,
+      "Lecture de la configuration du bucket R2",
+      async () => getR2BucketName(),
+    );
 
-      const alreadyExists = await logDownloadStep(
-        messageId,
-        `Vérification de l'objet R2 ${key}`,
-        () => objectExists(bucketName, key),
+    const alreadyExists = await logDownloadStep(
+      messageId,
+      `Vérification de l'objet R2 ${key}`,
+      () => objectExists(bucketName, key),
+    );
+    if (alreadyExists) {
+      console.info(
+        `[Téléchargement ${messageId}] Objet déjà présent dans R2 : ${key}.`,
       );
-      if (alreadyExists) {
-        console.info(
-          `[Téléchargement ${messageId}] Objet déjà présent dans R2 : ${key}.`,
-        );
-        return "already-exists";
-      }
-
-      await logDownloadStep(
-        messageId,
-        `Envoi de l'objet vers R2 ${key}`,
-        () => saveFile(media, content, bucketName, key),
-      );
-      return "downloaded";
-    } finally {
-      media.stream.destroy();
+      return "already-exists";
     }
+
+    await logDownloadStep(
+      messageId,
+      `Envoi de l'objet vers R2 ${key}`,
+      () => saveFile(media, content, bucketName, key),
+    );
+    return "downloaded";
   } catch (error) {
     console.error(`Erreur de téléchargement du message ${messageId} :`, error);
     return "failed";
