@@ -29,7 +29,7 @@ function getR2Client(): import("@aws-sdk/client-s3").S3Client {
 }
 
 function getR2BucketName(): string {
-  return requiredEnv("R2_BUCKET_NAME");
+  return requiredEnv("BUCKET_NAME");
 }
 
 module.exports = { getR2Client, getR2BucketName };
