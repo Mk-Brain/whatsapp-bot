@@ -26,9 +26,9 @@ requires = ["uv_build>=0.12.1,<0.13.0"]
 build-backend = "uv_build"
 
 #pyproject.toml
-[tool.uv]
-http-proxy = "http://192.168.10.176:8080"
-https-proxy = "http://192.168.10.176:8080"
+#[tool.uv]
+#http-proxy = "http://192.168.10.176:8080"
+#https-proxy = "http://192.168.10.176:8080"
 
 [tool.uv.sources]
 torch = [
