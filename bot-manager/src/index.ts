@@ -16,7 +16,7 @@ const {
 } = require("./whatsapp/client");
 
 const app = express();
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 10000);
 
 app.get("/health", (_request: Request, response: Response) => {
   response.json({ status: "ok" });
@@ -26,8 +26,8 @@ app.get("/api/whatsapp/status", (_request: Request, response: Response) => {
   response.json(getWhatsAppStatus());
 });
 
-const server: Server = app.listen(port, () => {
-  console.log(`Backend Express disponible sur http://localhost:${port}`);
+const server: Server = app.listen(port, '0.0.0.0', () => {
+  console.log(`Backend Express disponible sur le port : ${port}`);
   startWhatsApp().catch((error: unknown) => {
     console.error("Impossible de démarrer le client WhatsApp :", error);
   });
