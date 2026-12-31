@@ -106,7 +106,7 @@ async function classifyMedia(
   );
   const endpoint =
     process.env.CLASSEUR_CLASSIFY_URL?.trim() ||
-    "http://127.0.0.1:8000/classify-course/";
+    "http://127.0.0.1:8000/classify-course";
   const startedAt = Date.now();
   let response: Response;
   try {
@@ -139,15 +139,15 @@ async function classifyMedia(
   if (
     typeof result !== "object" ||
     result === null ||
-    !("matiere_principale" in result) ||
-    typeof result.matiere_principale !== "string"
+    !("principale" in result) ||
+    typeof result.principale !== "string"
   ) {
     throw new Error("La réponse du classeur ne contient pas de matière valide.");
   }
   console.info(
     `Fichier classifié en ${Date.now() - startedAt} ms : ${file.filename || "fichier"}.`,
   );
-  return subjectPrefix(result.matiere_principale);
+  return subjectPrefix(result.principale);
 }
 
 function isObjectNotFound(error: unknown): boolean {
